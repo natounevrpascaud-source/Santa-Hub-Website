@@ -366,3 +366,23 @@ code {
     font-size: 12px;
   }
 }
+#notification {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 9999;
+  padding: 14px 20px;
+  background: #171d30;
+  border: 1px solid rgba(136,92,255,.4);
+  border-radius: 12px;
+  color: white;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: .25s;
+  pointer-events: none;
+}
+
+#notification.notification-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
