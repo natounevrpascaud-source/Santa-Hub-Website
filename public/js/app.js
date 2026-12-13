@@ -2,8 +2,6 @@
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
-let loading = false;
-
 function escapeHTML(value) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ({
     '&': '&amp;',
@@ -14,29 +12,28 @@ function escapeHTML(value) {
   })[char]);
 }
 
-async function api(path, options = {}) {
-  const res = await fetch(`/api${path}`, {
-    credentials: 'same-origin',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {})
-    },
-    ...options
-  });
+// AFFICHAGE
 
-  const data = await res.json().catch(() => ({}));
+function setVisible(element, visible) {
+  if (!element) return;
 
-  if (res.status === 401) {
-    showLogin();
-    throw new Error('Session expirée');
-  }
-
-  if (!res.ok) {
-    throw new Error(data.error || 'Erreur serveur');
-  }
-
-  return data;
+  element.hidden = !visible;
+  element.classList.toggle('hidden', !visible);
 }
+
+function showLogin() {
+  setVisible($('#dashboard-screen'), false);
+  setVisible($('#login-screen'), true);
+}
+
+function showDashboard() {
+  setVisible($('#login-screen'), false);
+  setVisible($('#dashboard-screen'), true);
+
+  loadAll();
+}
+
+// NOTIFICATIONS
 
 function notify(message) {
   let box = $('#notification');
@@ -51,22 +48,44 @@ function notify(message) {
   box.className = 'notification-visible';
 
   clearTimeout(box._timer);
+
   box._timer = setTimeout(() => {
     box.className = '';
   }, 3000);
 }
 
-function showLogin() {
-  $('#dashboard-screen')?.classList.add('hidden');
-  $('#login-screen')?.classList.remove('hidden');
+// API
+
+async function api(path, options = {}) {
+  const res = await fetch(`/api${path}`, {
+    ...options,
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {})
+    }
+  });
+
+  const data = await res.json().catch(() => ({}));
+
+  if (res.status === 401) {
+    if (!path.includes('/auth/login')) {
+      showLogin();
+    }
+
+    throw new Error(
+      data.error || 'Session expirée'
+    );
+  }
+
+  if (!res.ok) {
+    throw new Error(data.error || 'Erreur serveur');
+  }
+
+  return data;
 }
 
-function showDashboard() {
-  $('#login-screen')?.classList.add('hidden');
-  $('#dashboard-screen')?.classList.remove('hidden');
-
-  loadAll();
-}
+// CHARGEMENT COMPLET
 
 async function loadAll() {
   await Promise.allSettled([
@@ -77,13 +96,17 @@ async function loadAll() {
   ]);
 }
 
-// LOGIN
+// CONNEXION
 
 $('#login-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
 
   const error = $('#login-error');
+  const button = $('#login-form button[type="submit"]');
+
   if (error) error.textContent = '';
+
+  if (button) button.disabled = true;
 
   try {
     await api('/auth/login', {
@@ -95,20 +118,36 @@ $('#login-form')?.addEventListener('submit', async (event) => {
     });
 
     $('#login-password').value = '';
+
     showDashboard();
     notify('Connexion réussie');
-  } catch {
-    if (error) error.textContent = 'Identifiants invalides.';
+
+  } catch (err) {
+    if (error) {
+      error.textContent =
+        err.message === 'invalid_credentials'
+          ? 'Identifiant ou mot de passe incorrect.'
+          : 'Impossible de se connecter. Vérifie le serveur.';
+    }
+  } finally {
+    if (button) button.disabled = false;
   }
 });
 
+// DÉCONNEXION
+
 $('#logout-btn')?.addEventListener('click', async () => {
   try {
-    await api('/auth/logout', { method: 'POST' });
-  } catch {}
+    await api('/auth/logout', {
+      method: 'POST'
+    });
 
-  showLogin();
-  notify('Déconnexion effectuée');
+    showLogin();
+    notify('Déconnexion effectuée');
+
+  } catch (error) {
+    notify(error.message);
+  }
 });
 
 // INITIALISATION
@@ -122,6 +161,7 @@ $('#logout-btn')?.addEventListener('click', async () => {
     } else {
       showLogin();
     }
+
   } catch {
     showLogin();
   }
@@ -131,6 +171,7 @@ $('#logout-btn')?.addEventListener('click', async () => {
 
 $$('.tab-btn').forEach((button) => {
   button.addEventListener('click', () => {
+
     $$('.tab-btn').forEach((item) => {
       item.classList.remove('active');
     });
@@ -138,11 +179,16 @@ $$('.tab-btn').forEach((button) => {
     button.classList.add('active');
 
     $$('.tab-panel').forEach((panel) => {
-      panel.classList.add('hidden');
+      setVisible(panel, false);
+      panel.classList.remove('active');
     });
 
     const target = $(`#tab-${button.dataset.tab}`);
-    target?.classList.remove('hidden');
+
+    if (target) {
+      setVisible(target, true);
+      target.classList.add('active');
+    }
 
     if (button.dataset.tab === 'keys') loadKeys();
     if (button.dataset.tab === 'users') loadUsers();
@@ -164,44 +210,62 @@ async function loadStats() {
       ])
     );
 
-    $('#stats-row').innerHTML = `
+    const container = $('#stats-row');
+
+    if (!container) return;
+
+    container.innerHTML = `
       <div class="stat-box">
         <div class="num">${Number(counts.active || 0)}</div>
         <div class="label">Clés actives</div>
       </div>
+
       <div class="stat-box">
         <div class="num">${Number(counts.frozen || 0)}</div>
         <div class="label">Clés gelées</div>
       </div>
+
       <div class="stat-box">
         <div class="num">${Number(counts.used || 0)}</div>
         <div class="label">Clés utilisées</div>
       </div>
+
       <div class="stat-box">
         <div class="num">${Number(stats.totalUsers || 0)}</div>
         <div class="label">Utilisateurs</div>
       </div>
+
       <div class="stat-box">
         <div class="num">${Number(stats.blacklisted || 0)}</div>
         <div class="label">Blacklist</div>
       </div>
     `;
+
   } catch (error) {
     console.error('Stats:', error);
   }
 }
 
-// CLÉS
+// FORMULAIRE NOUVELLE CLÉ
 
 $('#new-key-btn')?.addEventListener('click', () => {
-  $('#new-key-form')?.classList.toggle('hidden');
+  const form = $('#new-key-form');
+
+  setVisible(form, form.hidden);
 });
 
 $('#create-key-cancel')?.addEventListener('click', () => {
-  $('#new-key-form')?.classList.add('hidden');
+  setVisible($('#new-key-form'), false);
 });
 
-$('#create-key-submit')?.addEventListener('click', createKey);
+// IMPORTANT : gestion du formulaire avec submit
+
+$('#new-key-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  await createKey();
+});
+
+// CRÉATION CLÉ
 
 async function createKey() {
   const label = $('#key-label')?.value.trim() || '';
@@ -218,7 +282,8 @@ async function createKey() {
 
     $('#key-label').value = '';
     $('#key-maxuses').value = 1;
-    $('#new-key-form').classList.add('hidden');
+
+    setVisible($('#new-key-form'), false);
 
     notify('Clé créée avec succès');
 
@@ -226,10 +291,13 @@ async function createKey() {
       loadKeys(),
       loadStats()
     ]);
+
   } catch (error) {
     notify(error.message);
   }
 }
+
+// BADGES
 
 function badgeFor(status) {
   const classes = {
@@ -246,6 +314,8 @@ function badgeFor(status) {
   `;
 }
 
+// CHARGEMENT CLÉS
+
 async function loadKeys() {
   try {
     const keys = await api('/admin/keys');
@@ -260,27 +330,35 @@ async function loadKeys() {
         <td>${badgeFor(key.status)}</td>
         <td>${Number(key.use_count)}/${Number(key.max_uses)}</td>
         <td>${escapeHTML(key.roblox_user_id || '—')}</td>
+
         <td class="row-actions">
+
           ${key.status !== 'frozen' && key.status !== 'revoked'
             ? `<button class="ghost" data-action="freeze" data-key="${escapeHTML(key.key_value)}">Geler</button>`
             : ''}
+
           ${key.status === 'frozen'
             ? `<button class="ghost" data-action="unfreeze" data-key="${escapeHTML(key.key_value)}">Dégeler</button>`
             : ''}
+
           ${key.status !== 'revoked'
             ? `<button class="ghost" data-action="revoke" data-key="${escapeHTML(key.key_value)}">Révoquer</button>`
             : ''}
+
         </td>
       </tr>
     `).join('');
 
     tbody.querySelectorAll('[data-action]').forEach((button) => {
       button.addEventListener('click', async () => {
+
         const action = button.dataset.action;
         const key = button.dataset.key;
 
-        if (action === 'revoke' &&
-            !confirm('Révoquer définitivement cette clé ?')) {
+        if (
+          action === 'revoke' &&
+          !confirm('Révoquer définitivement cette clé ?')
+        ) {
           return;
         }
 
@@ -296,11 +374,13 @@ async function loadKeys() {
             loadKeys(),
             loadStats()
           ]);
+
         } catch (error) {
           notify(error.message);
         }
       });
     });
+
   } catch (error) {
     console.error('Keys:', error);
   }
@@ -322,22 +402,35 @@ async function loadUsers() {
         <td>${escapeHTML(user.role)}</td>
         <td>${escapeHTML(user.roblox_user_id || '—')}</td>
         <td>${user.blacklisted ? '🚫 Oui' : 'Non'}</td>
+
         <td class="row-actions">
+
           ${!user.blacklisted
             ? `<button class="ghost" data-action="blacklist" data-id="${escapeHTML(user.discord_user_id)}">Blacklist</button>`
             : `<button class="ghost" data-action="unblacklist" data-id="${escapeHTML(user.discord_user_id)}">Retirer</button>`}
-          <button class="ghost" data-action="revoke-access" data-id="${escapeHTML(user.discord_user_id)}">Révoquer accès</button>
+
+          <button
+            class="ghost"
+            data-action="revoke-access"
+            data-id="${escapeHTML(user.discord_user_id)}"
+          >
+            Révoquer accès
+          </button>
+
         </td>
       </tr>
     `).join('');
 
     tbody.querySelectorAll('[data-action]').forEach((button) => {
       button.addEventListener('click', async () => {
+
         const action = button.dataset.action;
         const id = button.dataset.id;
 
-        if (action === 'revoke-access' &&
-            !confirm('Révoquer les accès de cet utilisateur ?')) {
+        if (
+          action === 'revoke-access' &&
+          !confirm('Révoquer les accès de cet utilisateur ?')
+        ) {
           return;
         }
 
@@ -356,11 +449,13 @@ async function loadUsers() {
             loadUsers(),
             loadStats()
           ]);
+
         } catch (error) {
           notify(error.message);
         }
       });
     });
+
   } catch (error) {
     console.error('Users:', error);
   }
@@ -384,6 +479,7 @@ async function loadLogs() {
         <td>${escapeHTML(log.ip || '—')}</td>
       </tr>
     `).join('');
+
   } catch (error) {
     console.error('Logs:', error);
   }
