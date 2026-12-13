@@ -1,34 +1,191 @@
-🎅 Santa Hub
-Connexion administrateur
-Nom d'utilisateur Mot de passe Se connecter
 
-🎅 Santa Hub
-Déconnexion
-Clés Utilisateurs Logs
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090d1b">
+  <title>Santa Hub</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/app.js" defer></script>
+</head>
 
-Clés
-+ Nouvelle clé
-Label Utilisations max
-Créer Annuler
-Clé
-Label
-Statut
-Usages
-Roblox ID
-Actions
+<body>
 
-Utilisateurs
-Discord ID
-Nom
-Rôle
-Roblox ID
-Blacklist
-Actions
+  <!-- CONNEXION -->
+  <main id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="logo">🎅</div>
+      <h1>Santa Hub</h1>
+      <p>Connexion administrateur</p>
 
-Logs d'accès récents
-Date
-Action
-Succès
-Roblox ID
-IP
+      <form id="login-form">
+        <label for="login-username">Nom d'utilisateur</label>
+        <input id="login-username" type="text"
+          placeholder="Nom d'utilisateur" required>
 
+        <label for="login-password">Mot de passe</label>
+        <input id="login-password" type="password"
+          placeholder="Mot de passe" required>
+
+        <p id="login-error" class="error-message"></p>
+
+        <button type="submit">Se connecter</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard-screen" class="dashboard-screen" hidden>
+
+    <header class="topbar">
+      <div class="brand">
+        <span>🎅</span>
+        <h1>Santa Hub</h1>
+      </div>
+
+      <button id="logout-btn" class="logout-btn">
+        Déconnexion
+      </button>
+    </header>
+
+    <main class="dashboard-content">
+
+      <!-- STATISTIQUES -->
+      <section id="stats-row" class="stats-row"></section>
+
+      <!-- NAVIGATION -->
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="keys">
+          Clés
+        </button>
+
+        <button class="tab-btn" data-tab="users">
+          Utilisateurs
+        </button>
+
+        <button class="tab-btn" data-tab="logs">
+          Logs
+        </button>
+      </nav>
+
+      <!-- CLÉS -->
+      <section id="tab-keys" class="tab-panel active">
+
+        <div class="section-header">
+          <div>
+            <h2>Clés</h2>
+            <p>Gérer les clés d'accès</p>
+          </div>
+
+          <button id="new-key-btn">
+            + Nouvelle clé
+          </button>
+        </div>
+
+        <form id="new-key-form" hidden>
+          <div class="form-grid">
+
+            <div>
+              <label for="key-label">Label</label>
+              <input id="key-label" type="text"
+                placeholder="Nom de la clé">
+            </div>
+
+            <div>
+              <label for="key-maxuses">Utilisations max</label>
+              <input id="key-maxuses" type="number"
+                value="1" min="1">
+            </div>
+
+          </div>
+
+          <div class="form-actions">
+            <button id="create-key-submit" type="submit">
+              Créer
+            </button>
+
+            <button id="create-key-cancel" type="button">
+              Annuler
+            </button>
+          </div>
+        </form>
+
+        <div class="table-container">
+          <table id="keys-table">
+            <thead>
+              <tr>
+                <th>Clé</th>
+                <th>Label</th>
+                <th>Statut</th>
+                <th>Usages</th>
+                <th>Roblox ID</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+      </section>
+
+      <!-- UTILISATEURS -->
+      <section id="tab-users" class="tab-panel" hidden>
+
+        <div class="section-header">
+          <div>
+            <h2>Utilisateurs</h2>
+            <p>Gérer les utilisateurs Santa Hub</p>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table id="users-table">
+            <thead>
+              <tr>
+                <th>Discord ID</th>
+                <th>Nom</th>
+                <th>Rôle</th>
+                <th>Roblox ID</th>
+                <th>Blacklist</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+      </section>
+
+      <!-- LOGS -->
+      <section id="tab-logs" class="tab-panel" hidden>
+
+        <div class="section-header">
+          <div>
+            <h2>Logs d'accès récents</h2>
+            <p>Historique des activités</p>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table id="logs-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Action</th>
+                <th>Succès</th>
+                <th>Roblox ID</th>
+                <th>IP</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+      </section>
+
+    </main>
+  </div>
+
+</body>
+</html>
