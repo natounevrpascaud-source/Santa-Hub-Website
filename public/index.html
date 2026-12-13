@@ -14,105 +14,199 @@
 
   <!-- CONNEXION -->
   <main id="login-screen" class="login-screen">
+
     <div class="login-card">
       <div class="logo">🎅</div>
+
       <h1>Santa Hub</h1>
       <p>Connexion administrateur</p>
 
       <form id="login-form">
-        <label for="login-username">Nom d'utilisateur</label>
-        <input id="login-username" type="text"
-          placeholder="Nom d'utilisateur" required>
 
-        <label for="login-password">Mot de passe</label>
-        <input id="login-password" type="password"
-          placeholder="Mot de passe" required>
+        <label for="login-username">
+          Nom d'utilisateur
+        </label>
 
-        <p id="login-error" class="error-message"></p>
+        <input
+          id="login-username"
+          type="text"
+          placeholder="Nom d'utilisateur"
+          autocomplete="username"
+          required
+        >
 
-        <button type="submit">Se connecter</button>
+        <label for="login-password">
+          Mot de passe
+        </label>
+
+        <input
+          id="login-password"
+          type="password"
+          placeholder="Mot de passe"
+          autocomplete="current-password"
+          required
+        >
+
+        <p
+          id="login-error"
+          class="error-message"
+          role="alert"
+          aria-live="polite"
+        ></p>
+
+        <button type="submit">
+          Se connecter
+        </button>
+
       </form>
     </div>
+
   </main>
 
   <!-- DASHBOARD -->
-  <div id="dashboard-screen" class="dashboard-screen" hidden>
+  <div
+    id="dashboard-screen"
+    class="dashboard-screen"
+    hidden
+  >
 
+    <!-- HEADER -->
     <header class="topbar">
+
       <div class="brand">
         <span>🎅</span>
         <h1>Santa Hub</h1>
       </div>
 
-      <button id="logout-btn" class="logout-btn">
+      <button
+        id="logout-btn"
+        class="logout-btn"
+        type="button"
+      >
         Déconnexion
       </button>
+
     </header>
 
     <main class="dashboard-content">
 
       <!-- STATISTIQUES -->
-      <section id="stats-row" class="stats-row"></section>
+      <section
+        id="stats-row"
+        class="stats-row"
+      ></section>
 
       <!-- NAVIGATION -->
       <nav class="tabs">
-        <button class="tab-btn active" data-tab="keys">
+
+        <button
+          class="tab-btn active"
+          data-tab="keys"
+          type="button"
+        >
           Clés
         </button>
 
-        <button class="tab-btn" data-tab="users">
+        <button
+          class="tab-btn"
+          data-tab="users"
+          type="button"
+        >
           Utilisateurs
         </button>
 
-        <button class="tab-btn" data-tab="logs">
+        <button
+          class="tab-btn"
+          data-tab="logs"
+          type="button"
+        >
           Logs
         </button>
+
       </nav>
 
       <!-- CLÉS -->
-      <section id="tab-keys" class="tab-panel active">
+      <section
+        id="tab-keys"
+        class="tab-panel active"
+      >
 
         <div class="section-header">
+
           <div>
             <h2>Clés</h2>
             <p>Gérer les clés d'accès</p>
           </div>
 
-          <button id="new-key-btn">
+          <button
+            id="new-key-btn"
+            type="button"
+          >
             + Nouvelle clé
           </button>
+
         </div>
 
-        <form id="new-key-form" hidden>
+        <!-- FORMULAIRE NOUVELLE CLÉ -->
+        <form
+          id="new-key-form"
+          hidden
+        >
+
           <div class="form-grid">
 
             <div>
-              <label for="key-label">Label</label>
-              <input id="key-label" type="text"
-                placeholder="Nom de la clé">
+              <label for="key-label">
+                Label
+              </label>
+
+              <input
+                id="key-label"
+                type="text"
+                placeholder="Nom de la clé"
+              >
             </div>
 
             <div>
-              <label for="key-maxuses">Utilisations max</label>
-              <input id="key-maxuses" type="number"
-                value="1" min="1">
+              <label for="key-maxuses">
+                Utilisations max
+              </label>
+
+              <input
+                id="key-maxuses"
+                type="number"
+                value="1"
+                min="1"
+              >
             </div>
 
           </div>
 
           <div class="form-actions">
-            <button id="create-key-submit" type="submit">
+
+            <button
+              id="create-key-submit"
+              type="submit"
+            >
               Créer
             </button>
 
-            <button id="create-key-cancel" type="button">
+            <button
+              id="create-key-cancel"
+              type="button"
+            >
               Annuler
             </button>
+
           </div>
+
         </form>
 
+        <!-- TABLEAU DES CLÉS -->
         <div class="table-container">
+
           <table id="keys-table">
+
             <thead>
               <tr>
                 <th>Clé</th>
@@ -123,24 +217,35 @@
                 <th>Actions</th>
               </tr>
             </thead>
+
             <tbody></tbody>
+
           </table>
+
         </div>
 
       </section>
 
       <!-- UTILISATEURS -->
-      <section id="tab-users" class="tab-panel" hidden>
+      <section
+        id="tab-users"
+        class="tab-panel hidden"
+        hidden
+      >
 
         <div class="section-header">
+
           <div>
             <h2>Utilisateurs</h2>
             <p>Gérer les utilisateurs Santa Hub</p>
           </div>
+
         </div>
 
         <div class="table-container">
+
           <table id="users-table">
+
             <thead>
               <tr>
                 <th>Discord ID</th>
@@ -151,24 +256,35 @@
                 <th>Actions</th>
               </tr>
             </thead>
+
             <tbody></tbody>
+
           </table>
+
         </div>
 
       </section>
 
       <!-- LOGS -->
-      <section id="tab-logs" class="tab-panel" hidden>
+      <section
+        id="tab-logs"
+        class="tab-panel hidden"
+        hidden
+      >
 
         <div class="section-header">
+
           <div>
             <h2>Logs d'accès récents</h2>
             <p>Historique des activités</p>
           </div>
+
         </div>
 
         <div class="table-container">
+
           <table id="logs-table">
+
             <thead>
               <tr>
                 <th>Date</th>
@@ -178,13 +294,17 @@
                 <th>IP</th>
               </tr>
             </thead>
+
             <tbody></tbody>
+
           </table>
+
         </div>
 
       </section>
 
     </main>
+
   </div>
 
 </body>
