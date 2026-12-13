@@ -235,9 +235,15 @@ const Keys = {
       return { ok: false, reason: 'expired', key };
     }
 
-    if (key.use_count >= key.max_uses) {
-      return { ok: false, reason: 'max_uses_reached', key };
-    }
+    if (
+  key.use_count >= key.max_uses &&
+  !(
+    key.status === 'used' &&
+    key.roblox_user_id === String(robloxUserId)
+  )
+) {
+  return { ok: false, reason: 'max_uses_reached', key };
+}
 
     if (
       scriptId !== null &&
