@@ -184,12 +184,17 @@ router.post('/activate', (req, res) => {
       });
     }
 
-    const updatedKey = Keys.incrementUse(key);
+    let updatedKey = boundKey;
 
-    // Une clé utilisée au maximum reste valide pour son propriétaire.
-    if (updatedKey.use_count >= updatedKey.max_uses) {
-      Keys.setStatus(key, 'used');
-    }
+// Ne consomme pas une nouvelle utilisation
+// si le propriétaire possède déjà sa clé.
+if (boundKey.status !== 'used') {
+  updatedKey = Keys.incrementUse(key);
+
+  if (updatedKey.use_count >= updatedKey.max_uses) {
+    Keys.setStatus(key, 'used');
+  }
+}
 
     const finalKey = Keys.getByValue(key);
 
