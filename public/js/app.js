@@ -1,192 +1,390 @@
-const $ = (sel) => document.querySelector(sel);
-const $$ = (sel) => document.querySelectorAll(sel);
+
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => [...document.querySelectorAll(selector)];
+
+let loading = false;
+
+function escapeHTML(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#039;'
+  })[char]);
+}
 
 async function api(path, options = {}) {
   const res = await fetch(`/api${path}`, {
-    headers: { 'Content-Type': 'application/json' },
     credentials: 'same-origin',
-    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {})
+    },
+    ...options
   });
+
+  const data = await res.json().catch(() => ({}));
+
   if (res.status === 401) {
     showLogin();
-    throw new Error('unauthorized');
+    throw new Error('Session expirée');
   }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || 'request_failed'), { data });
+
+  if (!res.ok) {
+    throw new Error(data.error || 'Erreur serveur');
+  }
+
   return data;
 }
 
+function notify(message) {
+  let box = $('#notification');
+
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'notification';
+    document.body.appendChild(box);
+  }
+
+  box.textContent = message;
+  box.className = 'notification-visible';
+
+  clearTimeout(box._timer);
+  box._timer = setTimeout(() => {
+    box.className = '';
+  }, 3000);
+}
+
 function showLogin() {
-  $('#dashboard-screen').classList.add('hidden');
-  $('#login-screen').classList.remove('hidden');
+  $('#dashboard-screen')?.classList.add('hidden');
+  $('#login-screen')?.classList.remove('hidden');
 }
 
 function showDashboard() {
-  $('#login-screen').classList.add('hidden');
-  $('#dashboard-screen').classList.remove('hidden');
-  loadStats();
-  loadKeys();
-  loadUsers();
-  loadLogs();
+  $('#login-screen')?.classList.add('hidden');
+  $('#dashboard-screen')?.classList.remove('hidden');
+
+  loadAll();
 }
 
-// ---------- Login ----------
+async function loadAll() {
+  await Promise.allSettled([
+    loadStats(),
+    loadKeys(),
+    loadUsers(),
+    loadLogs()
+  ]);
+}
 
-$('#login-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  $('#login-error').textContent = '';
+// LOGIN
+
+$('#login-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+
+  const error = $('#login-error');
+  if (error) error.textContent = '';
+
   try {
     await api('/auth/login', {
       method: 'POST',
       body: JSON.stringify({
-        username: $('#login-username').value,
-        password: $('#login-password').value,
-      }),
+        username: $('#login-username').value.trim(),
+        password: $('#login-password').value
+      })
     });
+
+    $('#login-password').value = '';
     showDashboard();
-  } catch (err) {
-    $('#login-error').textContent = 'Identifiants invalides.';
+    notify('Connexion réussie');
+  } catch {
+    if (error) error.textContent = 'Identifiants invalides.';
   }
 });
 
-$('#logout-btn').addEventListener('click', async () => {
-  await api('/auth/logout', { method: 'POST' });
+$('#logout-btn')?.addEventListener('click', async () => {
+  try {
+    await api('/auth/logout', { method: 'POST' });
+  } catch {}
+
   showLogin();
+  notify('Déconnexion effectuée');
 });
+
+// INITIALISATION
 
 (async function init() {
   try {
     const me = await api('/auth/me');
-    if (me.authenticated) showDashboard();
-    else showLogin();
+
+    if (me.authenticated) {
+      showDashboard();
+    } else {
+      showLogin();
+    }
   } catch {
     showLogin();
   }
 })();
 
-// ---------- Tabs ----------
+// NAVIGATION
 
-$$('.tab-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    $$('.tab-btn').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    $$('.tab-panel').forEach((p) => p.classList.add('hidden'));
-    $(`#tab-${btn.dataset.tab}`).classList.remove('hidden');
+$$('.tab-btn').forEach((button) => {
+  button.addEventListener('click', () => {
+    $$('.tab-btn').forEach((item) => {
+      item.classList.remove('active');
+    });
+
+    button.classList.add('active');
+
+    $$('.tab-panel').forEach((panel) => {
+      panel.classList.add('hidden');
+    });
+
+    const target = $(`#tab-${button.dataset.tab}`);
+    target?.classList.remove('hidden');
+
+    if (button.dataset.tab === 'keys') loadKeys();
+    if (button.dataset.tab === 'users') loadUsers();
+    if (button.dataset.tab === 'logs') loadLogs();
+    if (button.dataset.tab === 'stats') loadStats();
   });
 });
 
-// ---------- Stats ----------
+// STATISTIQUES
 
 async function loadStats() {
   try {
     const stats = await api('/admin/stats');
-    const counts = Object.fromEntries((stats.keyCounts || []).map((k) => [k.status, k.count]));
+
+    const counts = Object.fromEntries(
+      (stats.keyCounts || []).map((item) => [
+        item.status,
+        item.count
+      ])
+    );
+
     $('#stats-row').innerHTML = `
-      <div class="stat-box"><div class="num">${counts.active || 0}</div><div class="label">Clés actives</div></div>
-      <div class="stat-box"><div class="num">${counts.frozen || 0}</div><div class="label">Clés gelées</div></div>
-      <div class="stat-box"><div class="num">${counts.used || 0}</div><div class="label">Clés utilisées</div></div>
-      <div class="stat-box"><div class="num">${stats.totalUsers || 0}</div><div class="label">Utilisateurs</div></div>
-      <div class="stat-box"><div class="num">${stats.blacklisted || 0}</div><div class="label">Blacklist</div></div>
+      <div class="stat-box">
+        <div class="num">${Number(counts.active || 0)}</div>
+        <div class="label">Clés actives</div>
+      </div>
+      <div class="stat-box">
+        <div class="num">${Number(counts.frozen || 0)}</div>
+        <div class="label">Clés gelées</div>
+      </div>
+      <div class="stat-box">
+        <div class="num">${Number(counts.used || 0)}</div>
+        <div class="label">Clés utilisées</div>
+      </div>
+      <div class="stat-box">
+        <div class="num">${Number(stats.totalUsers || 0)}</div>
+        <div class="label">Utilisateurs</div>
+      </div>
+      <div class="stat-box">
+        <div class="num">${Number(stats.blacklisted || 0)}</div>
+        <div class="label">Blacklist</div>
+      </div>
     `;
-  } catch {}
+  } catch (error) {
+    console.error('Stats:', error);
+  }
 }
 
-// ---------- Keys ----------
+// CLÉS
 
-$('#new-key-btn').addEventListener('click', () => $('#new-key-form').classList.toggle('hidden'));
-$('#create-key-cancel').addEventListener('click', () => $('#new-key-form').classList.add('hidden'));
-
-$('#create-key-submit').addEventListener('click', async () => {
-  const label = $('#key-label').value.trim();
-  const maxUses = Number($('#key-maxuses').value) || 1;
-  await api('/admin/keys', { method: 'POST', body: JSON.stringify({ label, maxUses }) });
-  $('#key-label').value = '';
-  $('#key-maxuses').value = 1;
-  $('#new-key-form').classList.add('hidden');
-  loadKeys();
-  loadStats();
+$('#new-key-btn')?.addEventListener('click', () => {
+  $('#new-key-form')?.classList.toggle('hidden');
 });
 
+$('#create-key-cancel')?.addEventListener('click', () => {
+  $('#new-key-form')?.classList.add('hidden');
+});
+
+$('#create-key-submit')?.addEventListener('click', createKey);
+
+async function createKey() {
+  const label = $('#key-label')?.value.trim() || '';
+  const maxUses = Number($('#key-maxuses')?.value) || 1;
+
+  try {
+    await api('/admin/keys', {
+      method: 'POST',
+      body: JSON.stringify({
+        label,
+        maxUses
+      })
+    });
+
+    $('#key-label').value = '';
+    $('#key-maxuses').value = 1;
+    $('#new-key-form').classList.add('hidden');
+
+    notify('Clé créée avec succès');
+
+    await Promise.all([
+      loadKeys(),
+      loadStats()
+    ]);
+  } catch (error) {
+    notify(error.message);
+  }
+}
+
 function badgeFor(status) {
-  const map = { active: 'badge-active', frozen: 'badge-frozen', revoked: 'badge-revoked', used: 'badge-used' };
-  return `<span class="badge ${map[status] || ''}">${status}</span>`;
+  const classes = {
+    active: 'badge-active',
+    frozen: 'badge-frozen',
+    revoked: 'badge-revoked',
+    used: 'badge-used'
+  };
+
+  return `
+    <span class="badge ${classes[status] || ''}">
+      ${escapeHTML(status)}
+    </span>
+  `;
 }
 
 async function loadKeys() {
   try {
     const keys = await api('/admin/keys');
     const tbody = $('#keys-table tbody');
-    tbody.innerHTML = keys.map((k) => `
+
+    if (!tbody) return;
+
+    tbody.innerHTML = keys.map((key) => `
       <tr>
-        <td><code>${k.key_value}</code></td>
-        <td>${k.label || '—'}</td>
-        <td>${badgeFor(k.status)}</td>
-        <td>${k.use_count}/${k.max_uses}</td>
-        <td>${k.roblox_user_id || '—'}</td>
+        <td><code>${escapeHTML(key.key_value)}</code></td>
+        <td>${escapeHTML(key.label || '—')}</td>
+        <td>${badgeFor(key.status)}</td>
+        <td>${Number(key.use_count)}/${Number(key.max_uses)}</td>
+        <td>${escapeHTML(key.roblox_user_id || '—')}</td>
         <td class="row-actions">
-          ${k.status !== 'frozen' ? `<button class="ghost" data-action="freeze" data-key="${k.key_value}">Geler</button>` : ''}
-          ${k.status === 'frozen' ? `<button class="ghost" data-action="unfreeze" data-key="${k.key_value}">Dégeler</button>` : ''}
-          ${k.status !== 'revoked' ? `<button class="ghost" data-action="revoke" data-key="${k.key_value}">Révoquer</button>` : ''}
+          ${key.status !== 'frozen' && key.status !== 'revoked'
+            ? `<button class="ghost" data-action="freeze" data-key="${escapeHTML(key.key_value)}">Geler</button>`
+            : ''}
+          ${key.status === 'frozen'
+            ? `<button class="ghost" data-action="unfreeze" data-key="${escapeHTML(key.key_value)}">Dégeler</button>`
+            : ''}
+          ${key.status !== 'revoked'
+            ? `<button class="ghost" data-action="revoke" data-key="${escapeHTML(key.key_value)}">Révoquer</button>`
+            : ''}
         </td>
       </tr>
     `).join('');
 
-    tbody.querySelectorAll('button[data-action]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        await api(`/admin/keys/${encodeURIComponent(btn.dataset.key)}/${btn.dataset.action}`, { method: 'POST' });
-        loadKeys();
-        loadStats();
+    tbody.querySelectorAll('[data-action]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const action = button.dataset.action;
+        const key = button.dataset.key;
+
+        if (action === 'revoke' &&
+            !confirm('Révoquer définitivement cette clé ?')) {
+          return;
+        }
+
+        try {
+          await api(
+            `/admin/keys/${encodeURIComponent(key)}/${action}`,
+            { method: 'POST' }
+          );
+
+          notify('Clé mise à jour');
+
+          await Promise.all([
+            loadKeys(),
+            loadStats()
+          ]);
+        } catch (error) {
+          notify(error.message);
+        }
       });
     });
-  } catch {}
+  } catch (error) {
+    console.error('Keys:', error);
+  }
 }
 
-// ---------- Users ----------
+// UTILISATEURS
 
 async function loadUsers() {
   try {
     const users = await api('/admin/users');
     const tbody = $('#users-table tbody');
-    tbody.innerHTML = users.map((u) => `
+
+    if (!tbody) return;
+
+    tbody.innerHTML = users.map((user) => `
       <tr>
-        <td>${u.discord_user_id}</td>
-        <td>${u.username || '—'}</td>
-        <td>${u.role}</td>
-        <td>${u.roblox_user_id || '—'}</td>
-        <td>${u.blacklisted ? '🚫 Oui' : 'Non'}</td>
+        <td>${escapeHTML(user.discord_user_id)}</td>
+        <td>${escapeHTML(user.username || '—')}</td>
+        <td>${escapeHTML(user.role)}</td>
+        <td>${escapeHTML(user.roblox_user_id || '—')}</td>
+        <td>${user.blacklisted ? '🚫 Oui' : 'Non'}</td>
         <td class="row-actions">
-          ${!u.blacklisted
-            ? `<button class="ghost" data-action="blacklist" data-id="${u.discord_user_id}">Blacklist</button>`
-            : `<button class="ghost" data-action="unblacklist" data-id="${u.discord_user_id}">Retirer</button>`}
-          <button class="ghost" data-action="revoke-access" data-id="${u.discord_user_id}">Révoquer accès</button>
+          ${!user.blacklisted
+            ? `<button class="ghost" data-action="blacklist" data-id="${escapeHTML(user.discord_user_id)}">Blacklist</button>`
+            : `<button class="ghost" data-action="unblacklist" data-id="${escapeHTML(user.discord_user_id)}">Retirer</button>`}
+          <button class="ghost" data-action="revoke-access" data-id="${escapeHTML(user.discord_user_id)}">Révoquer accès</button>
         </td>
       </tr>
     `).join('');
 
-    tbody.querySelectorAll('button[data-action]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        await api(`/admin/users/${btn.dataset.id}/${btn.dataset.action}`, { method: 'POST', body: JSON.stringify({}) });
-        loadUsers();
-        loadStats();
+    tbody.querySelectorAll('[data-action]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const action = button.dataset.action;
+        const id = button.dataset.id;
+
+        if (action === 'revoke-access' &&
+            !confirm('Révoquer les accès de cet utilisateur ?')) {
+          return;
+        }
+
+        try {
+          await api(
+            `/admin/users/${encodeURIComponent(id)}/${action}`,
+            {
+              method: 'POST',
+              body: JSON.stringify({})
+            }
+          );
+
+          notify('Utilisateur mis à jour');
+
+          await Promise.all([
+            loadUsers(),
+            loadStats()
+          ]);
+        } catch (error) {
+          notify(error.message);
+        }
       });
     });
-  } catch {}
+  } catch (error) {
+    console.error('Users:', error);
+  }
 }
 
-// ---------- Logs ----------
+// LOGS
 
 async function loadLogs() {
   try {
     const logs = await api('/admin/logs');
     const tbody = $('#logs-table tbody');
-    tbody.innerHTML = logs.map((l) => `
+
+    if (!tbody) return;
+
+    tbody.innerHTML = logs.map((log) => `
       <tr>
-        <td>${new Date(l.created_at).toLocaleString('fr-FR')}</td>
-        <td>${l.action}</td>
-        <td>${l.success ? '✅' : '❌'}</td>
-        <td>${l.roblox_user_id || '—'}</td>
-        <td>${l.ip || '—'}</td>
+        <td>${escapeHTML(new Date(log.created_at).toLocaleString('fr-FR'))}</td>
+        <td>${escapeHTML(log.action)}</td>
+        <td>${log.success ? '✅' : '❌'}</td>
+        <td>${escapeHTML(log.roblox_user_id || '—')}</td>
+        <td>${escapeHTML(log.ip || '—')}</td>
       </tr>
     `).join('');
-  } catch {}
+  } catch (error) {
+    console.error('Logs:', error);
+  }
 }
